@@ -10,8 +10,8 @@ wheels/
 .venv
 
 # outputs from `prime eval run`
-./outputs
-./environments/*/outputs
+/outputs/
+/environments/*/outputs/
 
 # generated dataset artifacts
 data/processed/

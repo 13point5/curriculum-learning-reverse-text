@@ -2,22 +2,39 @@ from datasets import load_dataset
 
 import verifiers as vf
 
+SYSTEM_PROMPT = "Reverse the text character-by-character. Put your answer in <reversed_text> tags."
 
-def load_environment(
-    dataset_name: str = "PrimeIntellect/Reverse-Text-RL",
-    dataset_split: str = "train",
-    system_prompt: str
-    | None = "Reverse the text character-by-character. Put your answer in <reversed_text> tags.",
-) -> vf.Environment:
-    train_dataset = load_dataset(dataset_name, split=dataset_split).map(
+
+def format_dataset(raw_dataset, difficulty: str):
+    return raw_dataset.map(
         lambda x: {
             "question": x["prompt"],
             "answer": x["prompt"][::-1],
-            "info": {},
+            "info": {
+                "difficulty": difficulty,
+                "char_count": x["char_count"],
+                "word_count": x["word_count"],
+                "source": x["source"],
+            },
             "task": "reverse-text",
-        }
+        },
+        remove_columns=raw_dataset.column_names,
     )
-    train_dataset = train_dataset.remove_columns(["prompt"])
+
+
+def load_environment(
+    difficulty: str = "easy",
+) -> vf.Environment:
+    dataset_name = f"13point5/reverse-text-tinystories-{difficulty}"
+
+    train_dataset = format_dataset(
+        load_dataset(dataset_name, split="train"),
+        difficulty=difficulty,
+    )
+    eval_dataset = format_dataset(
+        load_dataset(dataset_name, split="test"),
+        difficulty=difficulty,
+    )
 
     parser = vf.XMLParser(["reversed_text"], answer_field="reversed_text")
 
@@ -42,11 +59,13 @@ def load_environment(
             lcs_reward_func,
         ],
         weights=[1.0],
+        parser=parser,
     )
 
     vf_env = vf.SingleTurnEnv(
         dataset=train_dataset,
-        system_prompt=system_prompt,
+        eval_dataset=eval_dataset,
+        system_prompt=SYSTEM_PROMPT,
         parser=parser,
         rubric=rubric,
     )
